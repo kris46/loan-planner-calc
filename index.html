@@ -57,6 +57,36 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.secondary{border:1px solid var(--line);background:var(--surface2);color:var(--text);border-radius:10px;padding:9px 13px;font-weight:650}
 @media(max-width:800px){.grid{grid-template-columns:1fr}.wrap{padding:18px 13px 40px}.card{padding:18px}.hero{padding:22px}.hero:after{right:10px;font-size:140px}}
 @media(max-width:420px){.two{grid-template-columns:1fr}.fieldtop{align-items:flex-start}.fieldtop input{max-width:45%}}
+[hidden]{display:none!important}
+:root{color-scheme:light}[data-theme="dark"]{color-scheme:dark}
+input.invalid{border-color:var(--bad);outline:1px solid var(--bad)}
+.err{color:var(--bad);font-size:12px;font-weight:650;min-height:0;margin:-4px 0 8px;text-align:right}.err:empty{display:none}
+.notice{border-radius:12px;padding:11px 13px;margin-top:12px;font-size:13px;background:color-mix(in srgb,var(--warn) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line))}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.partial{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.partial h4{margin:0 0 2px;font-size:13px}
+.chart{display:grid;gap:14px}
+.crow{display:grid;grid-template-columns:minmax(150px,240px) 1fr minmax(120px,150px);gap:14px;align-items:center}
+.clabel{font-size:13px;font-weight:700;line-height:1.35}
+.clabel small{display:block;color:var(--muted);font-weight:500;font-size:11px;margin-top:2px}
+.track{background:var(--surface2);border-radius:10px;height:28px;overflow:hidden;position:relative}
+.track.na{display:grid;place-items:center;color:var(--muted);font-size:12px;font-weight:650}
+.bar{height:100%;min-width:2px;border-radius:10px;transition:width .25s ease;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.cval{text-align:right;font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}
+.cval small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.metrics.three{grid-template-columns:repeat(3,1fr)}
+@media(max-width:700px){
+ .crow{grid-template-columns:1fr auto;gap:6px 12px}.clabel{grid-column:1/-1}
+ .metrics.three{grid-template-columns:1fr 1fr}
+}
+@media print{
+ :root,[data-theme="dark"]{--bg:#fff;--surface:#fff;--surface2:#f4f6fa;--text:#111;--muted:#444;--line:#bbb;--shadow:none;--accent:#3347c9}
+ body{background:#fff}.theme,.actions,input[type=range],.rangeends,.callout{display:none!important}
+ .hero{background:#fff;color:#111;border:1px solid #bbb;box-shadow:none}.hero p{color:#333}.hero:after{display:none}
+ .grid{grid-template-columns:1fr}.card,.option{break-inside:avoid;box-shadow:none}
+ details:not([open])>p{display:block}
+}
 </style>
 </head>
 <body>
@@ -80,11 +110,11 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
     <input id="principalRange" type="range" min="100000" max="20000000" step="10000" value="3500000"><div class="rangeends"><span>₹1 lakh</span><span>₹2 crore</span></div>
    </div>
    <div class="field">
-    <div class="fieldtop"><label for="emi">Current monthly EMI</label><input id="emi" type="number" min="100" max="1000000" step="100" value="35000"></div>
-    <input id="emiRange" type="range" min="5000" max="200000" step="500" value="35000"><div class="rangeends"><span>₹5,000</span><span>₹2 lakh</span></div>
+    <div class="fieldtop"><label for="emi">Current monthly EMI</label><input id="emi" type="number" min="100" max="1000000" step="100" value="32445"></div>
+    <input id="emiRange" type="range" min="5000" max="200000" step="500" value="32445"><div class="rangeends"><span>₹5,000</span><span>₹2 lakh</span></div>
    </div>
    <div class="field">
-    <div class="fieldtop"><label for="tenure">Remaining tenure</label><input id="tenure" type="number" min="1" max="360" step="1" value="180"></div>
+    <div class="fieldtop"><label for="tenure">Remaining tenure (months)</label><input id="tenure" type="number" min="1" max="360" step="1" value="180"></div>
     <input id="tenureRange" type="range" min="12" max="360" step="1" value="180"><div class="rangeends"><span>1 year</span><span>30 years</span></div>
     <div class="small" id="tenureWords">15 years</div>
    </div>
@@ -97,6 +127,8 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
     <input id="rateRange" type="range" min="0" max="15" step=".05" value="8"><div class="rangeends"><span>0%</span><span>15%</span></div>
    </div>
    <div class="callout"><b>How to use:</b> Enter the outstanding principal, EMI and remaining tenure from the bank's records. Change the new rate to the rate communicated by your bank. The four option cards will update automatically.</div>
+   <div class="notice" id="consistency" aria-live="polite" hidden></div>
+   <div class="actions"><button class="secondary" id="autofill" type="button">Fill EMI from principal, previous rate &amp; tenure</button></div>
   </section>
 
   <section class="card">
@@ -108,9 +140,19 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
     <div class="small">Enter the lump sum you could pay without using your emergency reserve.</div>
    </div>
    <div class="field">
-    <div class="fieldtop"><label for="chosenEmi">EMI you can comfortably afford (Option D)</label><input id="chosenEmi" type="number" min="100" max="1000000" step="100" value="40000"></div>
-    <input id="chosenEmiRange" type="range" min="5000" max="200000" step="500" value="40000"><div class="rangeends"><span>₹5,000</span><span>₹2 lakh</span></div>
+    <div class="fieldtop"><label for="chosenEmi">EMI you can comfortably afford (Option D)</label><input id="chosenEmi" type="number" min="100" max="1000000" step="100" value="33000"></div>
+    <input id="chosenEmiRange" type="range" min="5000" max="200000" step="500" value="33000"><div class="rangeends"><span>₹5,000</span><span>₹2 lakh</span></div>
     <div class="small">Try an amount that fits your monthly budget, not just the maximum the bank may permit.</div>
+   </div>
+   <div class="field">
+    <div class="fieldtop"><label for="altReturn">Return you could earn elsewhere (% a year)</label><input id="altReturn" type="number" min="0" max="30" step=".1" value="7"></div>
+    <input id="altReturnRange" type="range" min="0" max="20" step=".1" value="7"><div class="rangeends"><span>0%</span><span>20%</span></div>
+    <div class="small">Used only for the prepay-or-invest comparison. Use a realistic figure for a fixed deposit, debt fund or similar, not a hoped-for best case.</div>
+   </div>
+   <div class="field">
+    <div class="fieldtop"><label for="altTax">Tax on that return (%)</label><input id="altTax" type="number" min="0" max="50" step="1" value="0"></div>
+    <input id="altTaxRange" type="range" min="0" max="40" step="1" value="0"><div class="rangeends"><span>0%</span><span>40%</span></div>
+    <div class="small">Your income-tax slab rate if the return is taxable, or 0 if it is tax-free.</div>
    </div>
   </section>
  </main>
@@ -121,7 +163,7 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
    <div class="two">
     <div class="mini"><span>EMI at old rate*</span><strong id="oldEmi">—</strong></div>
     <div class="mini"><span>EMI at new rate</span><strong id="newEmi">—</strong></div>
-    <div class="mini"><span>Monthly increase</span><strong id="emiDelta">—</strong></div>
+    <div class="mini"><span>New EMI vs your current EMI</span><strong id="emiDelta">—</strong></div>
     <div class="mini"><span>Rate change</span><strong id="rateDelta">+0.50%</strong></div>
    </div>
    <p class="small" style="margin:12px 0 0">*Calculated for the entered principal and remaining tenure. Your actual historical EMI may differ due to previous rate changes or bank rounding.</p>
@@ -132,7 +174,7 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
    <div class="option" id="optionA">
     <div class="optionhead"><h3>A · Keep EMI, extend tenure</h3><span class="tag">Cash-flow friendly</span></div>
     <div class="big" id="aTenure">—</div><div class="small">Estimated time to repay</div>
-    <div class="metrics"><div class="metric"><span>Monthly EMI</span><b id="aEmi">—</b></div><div class="metric"><span>Extra time vs current</span><b id="aExtra">—</b></div><div class="metric"><span>Future interest</span><b id="aInterest">—</b></div><div class="metric"><span>Total future payment</span><b id="aTotal">—</b></div></div>
+    <div class="metrics"><div class="metric"><span>Monthly EMI</span><b id="aEmi">—</b></div><div class="metric"><span>Tenure vs current</span><b id="aExtra">—</b></div><div class="metric"><span>Future interest</span><b id="aInterest">—</b></div><div class="metric"><span>Total future payment</span><b id="aTotal">—</b></div></div>
     <p class="explain">Your EMI stays the same. The loan takes longer to repay, so total interest generally rises. The bank may cap the extension based on age and loan rules.</p><div class="status" id="aStatus"></div>
    </div>
    <div class="option" id="optionB">
@@ -140,17 +182,27 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
     <div class="big" id="bRequired">—</div><div class="small">Prepayment required to retain both current EMI and tenure</div>
     <div class="metrics"><div class="metric"><span>Your available prepayment</span><b id="bAvailable">—</b></div><div class="metric"><span>Additional amount needed</span><b id="bGap">—</b></div><div class="metric"><span>Interest after required prepay</span><b id="bInterest">—</b></div><div class="metric"><span>Remaining principal after prepay</span><b id="bBalance">—</b></div></div>
     <p class="explain">This estimates the lump sum needed today so the existing EMI can repay the reduced balance within the existing remaining tenure.</p><div class="status" id="bStatus"></div>
+    <div class="partial" id="bPartial" hidden>
+     <h4>What your available savings (<span id="bpAmount">—</span>) achieve</h4>
+     <div class="metrics">
+      <div class="metric"><span>New tenure, EMI unchanged</span><b id="bpTenure">—</b></div>
+      <div class="metric"><span>Tenure vs current</span><b id="bpDelta">—</b></div>
+      <div class="metric"><span>New EMI, tenure unchanged</span><b id="bpEmi">—</b></div>
+      <div class="metric"><span>Interest saved vs no prepayment</span><b id="bpSaved">—</b></div>
+     </div>
+     <div class="status" id="bpNote"></div>
+    </div>
    </div>
    <div class="option" id="optionC">
     <div class="optionhead"><h3>C · Increase EMI, keep tenure</h3><span class="tag">Faster payoff schedule</span></div>
     <div class="big" id="cEmi">—</div><div class="small">New monthly EMI for the existing tenure</div>
-    <div class="metrics"><div class="metric"><span>Monthly increase</span><b id="cIncrease">—</b></div><div class="metric"><span>Increase percentage</span><b id="cPercent">—</b></div><div class="metric"><span>Future interest</span><b id="cInterest">—</b></div><div class="metric"><span>Total future payment</span><b id="cTotal">—</b></div></div>
-    <p class="explain">You pay more each month and retain the current repayment timeline. This is often suitable when income comfortably supports the higher EMI.</p><div class="status good">Suitable when the revised EMI fits your monthly budget.</div>
+    <div class="metrics"><div class="metric"><span>Change in monthly EMI</span><b id="cIncrease">—</b></div><div class="metric"><span>Change (%)</span><b id="cPercent">—</b></div><div class="metric"><span>Future interest</span><b id="cInterest">—</b></div><div class="metric"><span>Total future payment</span><b id="cTotal">—</b></div></div>
+    <p class="explain">You pay more each month and retain the current repayment timeline. This is often suitable when income comfortably supports the higher EMI.</p><div class="status" id="cStatus"></div>
    </div>
    <div class="option" id="optionD">
     <div class="optionhead"><h3>D · Adjust both EMI and tenure</h3><span class="tag">Flexible compromise</span></div>
     <div class="big" id="dTenure">—</div><div class="small">Estimated time at your chosen EMI</div>
-    <div class="metrics"><div class="metric"><span>Chosen monthly EMI</span><b id="dEmi">—</b></div><div class="metric"><span>Extra time vs current</span><b id="dExtra">—</b></div><div class="metric"><span>Future interest</span><b id="dInterest">—</b></div><div class="metric"><span>Total future payment</span><b id="dTotal">—</b></div></div>
+    <div class="metrics"><div class="metric"><span>Chosen monthly EMI</span><b id="dEmi">—</b></div><div class="metric"><span>Tenure vs current</span><b id="dExtra">—</b></div><div class="metric"><span>Future interest</span><b id="dInterest">—</b></div><div class="metric"><span>Total future payment</span><b id="dTotal">—</b></div></div>
     <p class="explain">Choose a monthly EMI you can sustain. The calculator estimates the tenure required at the new rate. If your chosen EMI is too low to cover monthly interest, repayment is not feasible.</p><div class="status" id="dStatus"></div>
    </div>
   </section>
@@ -158,17 +210,42 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
 </div>
 
 <section class="card">
- <h2>4. What might be the best fit?</h2>
+ <h2>4. Total interest compared</h2>
+ <p class="hint">Future interest only, at the new rate. The grey bar shows what the loan would have cost had your rate not changed.</p>
+ <div class="chart" id="chart" role="list" aria-label="Future interest by option"></div>
+ <p class="small" id="chartNote" style="margin:14px 0 0"></p>
+</section>
+
+<section class="card">
+ <h2>5. Prepay or invest? Break-even view</h2>
+ <p class="hint">Compares the loan interest you would save by prepaying with what the same money could earn elsewhere.</p>
+ <p class="small" id="beIntro" style="margin:0 0 12px"></p>
+ <div class="metrics three">
+  <div class="metric"><span>Amount compared</span><b id="beAmount">—</b></div>
+  <div class="metric"><span>Loan ends in, if prepaid</span><b id="beClose">—</b></div>
+  <div class="metric"><span>Loan interest saved</span><b id="beSaved">—</b></div>
+  <div class="metric"><span>Earnings elsewhere (after tax)</span><b id="beEarn">—</b></div>
+  <div class="metric"><span>Break-even return (before tax)</span><b id="beBreak">—</b></div>
+  <div class="metric"><span>Net advantage of prepaying</span><b id="beNet">—</b></div>
+ </div>
+ <div class="callout" aria-live="polite"><b id="beTitle">Break-even view appears here</b><br><span id="beText"></span></div>
+ <p class="explain">Prepaying earns a certain return equal to your loan rate, while investment returns are uncertain and can fall. Prepaying also reduces your cash reserve. Not modelled: tax deductions on home-loan interest, prepayment charges, and investment costs. Net advantage is measured at the month the loan would end without prepayment; a negative figure means investing wins on your assumptions.</p>
+</section>
+
+<section class="card">
+ <h2>6. What might be the best fit?</h2>
  <p class="hint">A decision aid based on affordability and available savings — not a one-size-fits-all answer.</p>
- <div class="recommend"><h3 id="recommendTitle">Your decision guide will appear here</h3><p id="recommendText">Enter your figures to see which option may fit your stated affordability and savings.</p></div>
+ <div class="recommend" aria-live="polite"><h3 id="recommendTitle">Your decision guide will appear here</h3><p id="recommendText">Enter your figures to see which option may fit your stated affordability and savings.</p></div>
  <div class="actions"><button class="secondary" id="reset" type="button">↺ Reset example values</button><button class="secondary" id="print" type="button">⎙ Print / Save as PDF</button></div>
 </section>
 
 <section class="card">
- <h2>5. Understand the calculations</h2>
+ <h2>7. Understand the calculations</h2>
  <details><summary>Why does EMI or tenure change?</summary><p>A loan payment is determined by the outstanding principal, interest rate and repayment period. If the rate rises and the EMI stays unchanged, more of each payment goes towards interest, leaving less to reduce principal. The loan can therefore take longer to repay.</p></details>
  <details><summary>How is Option B calculated?</summary><p>The calculator estimates the present value of your existing EMI stream at the new interest rate for the remaining number of months. The difference between today's outstanding principal and that supported balance is the estimated lump-sum prepayment required. Actual bank treatment, payment date and rounding can change the amount.</p></details>
- <details><summary>Does the calculator include fees, insurance or tax benefits?</summary><p>No. It models principal and interest only. It excludes fees, insurance, tax effects, rate-reset timing, daily interest conventions and any bank-specific rounding or restrictions.</p></details>
+ <details><summary>What does the interest chart show?</summary><p>Each bar is the total interest still to be paid under that option, using the new rate. The grey reference bar is the interest if your rate had stayed at the previous rate with the EMI implied by your principal and tenure. Option B also needs a lump sum today, which the bar does not include; it is shown beside the bar.</p></details>
+ <details><summary>How is the break-even view calculated?</summary><p>Two paths are compared month by month. In one you prepay now and keep paying your EMI until the loan ends sooner; in the other you keep the money invested at your stated after-tax return and pay the loan over the longer term. In both paths, cash not needed for EMIs is assumed to earn the same return. The comparison is made at the month the loan would end without prepayment. Prepaying pays off exactly when your after-tax return equals your loan rate, so that rate (grossed up for tax) is the break-even return shown.</p></details>
+ <details><summary>Does the calculator include fees, insurance or tax benefits?</summary><p>No. It models principal and interest only (plus the tax you enter on investment returns). It excludes fees, insurance, home-loan tax deductions, rate-reset timing, daily interest conventions and any bank-specific rounding or restrictions.</p></details>
  <details><summary>What should I confirm with my bank?</summary><p>Ask for the exact outstanding principal and effective date; the revised rate and benchmark/spread; EMI and tenure under each option; any prepayment conditions; and whether future part-payments can reduce tenure while keeping EMI unchanged. Confirm whether the bank's tenure extension is subject to an age or maximum-tenure limit.</p></details>
  <details><summary>Are the results an exact bank quote?</summary><p>No. These are estimates using a standard monthly reducing-balance EMI formula. The bank's official amortisation schedule is authoritative. Use this tool to compare scenarios and prepare questions before instructing the bank.</p></details>
  <p class="small" style="margin-top:14px">Privacy: calculations run locally in this page. No values are transmitted or saved by this calculator.</p>
@@ -177,111 +254,349 @@ details{border-top:1px solid var(--line);padding:13px 0}summary{font-weight:700;
 </div>
 <script>
 const $ = id => document.getElementById(id);
-const ids = ['principal','emi','tenure','oldRate','rate','prepay','chosenEmi'];
-const ranges = {principal:'principalRange',emi:'emiRange',tenure:'tenureRange',oldRate:'oldRateRange',rate:'rateRange',prepay:'prepayRange',chosenEmi:'chosenEmiRange'};
-const money = n => Number.isFinite(n) ? new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n) : 'Not feasible';
-const num = id => Math.max(0,Number($(id).value)||0);
-const rateText = n => n.toFixed(2)+'%';
+const ids = ['principal','emi','tenure','oldRate','rate','prepay','chosenEmi','altReturn','altTax'];
+const ranges = {principal:'principalRange',emi:'emiRange',tenure:'tenureRange',oldRate:'oldRateRange',rate:'rateRange',prepay:'prepayRange',chosenEmi:'chosenEmiRange',altReturn:'altReturnRange',altTax:'altTaxRange'};
+const DEFAULTS = {principal:3500000,emi:32445,tenure:180,oldRate:7.5,rate:8,prepay:0,chosenEmi:33000,altReturn:7,altTax:0};
+const MAX_PRACTICAL_MONTHS = 360;           // 30 years: most lenders' ceiling
+const RESULT_IDS = ['oldEmi','newEmi','emiDelta','rateDelta','aTenure','aEmi','aExtra','aInterest','aTotal','bRequired','bAvailable','bGap','bInterest','bBalance','cEmi','cIncrease','cPercent','cInterest','cTotal','dTenure','dEmi','dExtra','dInterest','dTotal','bpAmount','bpTenure','bpDelta','bpEmi','bpSaved','beAmount','beClose','beSaved','beEarn','beBreak','beNet'];
+const STATUS_IDS = ['aStatus','bStatus','cStatus','dStatus','bpNote'];
+
+const inr = new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
+const money = n => Number.isFinite(n) ? inr.format(n) : 'Not feasible';
+const signed = n => Number.isFinite(n) ? (n<0?'\u2212':'+')+inr.format(Math.abs(n)) : '\u2014';
+const plain = n => new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(n);
+const plural = (n,w) => n+' '+w+(n===1?'':'s');
+
+/* ---------- maths ---------- */
 function emiFor(p, annual, months){
- const r=annual/1200;
- if(months<=0)return NaN;
- if(r===0)return p/months;
- const x=Math.pow(1+r,months);
- return p*r*x/(x-1);
+  if(!(months>0)) return NaN;
+  if(p<=0) return 0;
+  const r=annual/1200;
+  if(r===0) return p/months;
+  const x=Math.pow(1+r,months);
+  return p*r*x/(x-1);
 }
-// Month-by-month amortisation makes the final payment smaller when a whole EMI is not needed.
+// Closed-form payoff (no iteration cap). Final instalment is smaller than a full EMI.
 function amortise(p, annual, payment){
- const r=annual/1200;
- if(p<=0)return {months:0,interest:0,total:0};
- if(payment<=p*r+1e-8)return {months:Infinity,interest:Infinity,total:Infinity};
- let bal=p,interest=0,total=0,months=0;
- while(bal>0.005 && months<1200){
-   const due=bal*(1+r);
-   const pay=Math.min(payment,due);
-   interest += due-bal; total += pay; bal=Math.max(0,due-pay); months++;
- }
- return {months,interest,total};
+  const INF={months:Infinity,interest:Infinity,total:Infinity,last:Infinity};
+  if(p<=0) return {months:0,interest:0,total:0,last:0};
+  if(!(payment>0)) return INF;
+  const r=annual/1200;
+  if(r===0){ const m=Math.ceil(p/payment-1e-9); return {months:m,interest:0,total:p,last:p-payment*(m-1)}; }
+  if(payment<=p*r) return INF;                       // never reduces principal
+  const nper=-Math.log(1-p*r/payment)/Math.log(1+r);
+  if(!Number.isFinite(nper)) return INF;
+  const m=Math.max(1,Math.ceil(nper-1e-9));
+  const g=Math.pow(1+r,m-1);
+  const balBeforeLast=p*g-payment*(g-1)/r;          // balance after m-1 full EMIs
+  const last=Math.min(payment,Math.max(0,balBeforeLast*(1+r)));
+  const total=payment*(m-1)+last;
+  return {months:m,interest:total-p,total,last};
 }
 function pvOfPayments(payment,annual,months){
- const r=annual/1200;
- if(r===0)return payment*months;
- return payment*(1-Math.pow(1+r,-months))/r;
+  const r=annual/1200;
+  if(r===0) return payment*months;
+  return payment*(1-Math.pow(1+r,-months))/r;
 }
 function duration(n){
- if(!Number.isFinite(n))return 'Not feasible';
- const y=Math.floor(n/12),m=n%12;
- if(y===0)return m+' months';
- if(m===0)return y+' years';
- return y+' yr '+m+' mo';
+  if(!Number.isFinite(n)) return 'Not feasible';
+  const y=Math.floor(n/12),m=n%12;
+  if(y===0) return plural(m,'month');
+  if(m===0) return plural(y,'year');
+  return y+' yr '+m+' mo';
 }
+function tenureDelta(months,n){
+  if(!Number.isFinite(months)) return '\u2014';
+  const d=months-n;
+  if(d===0) return 'Same as now';
+  return d>0 ? duration(d)+' longer' : duration(-d)+' shorter';
+}
+
+
+// Instalment-by-instalment schedule built from an amortise() result.
+function sched(res,pay){
+  if(!(res.months>0)) return [];
+  const a=new Array(res.months).fill(pay); a[res.months-1]=res.last; return a;
+}
+/* Prepay L now vs keep L invested. Both paths pay the same EMI; the prepay path simply finishes sooner.
+   Cash not needed for EMIs is assumed to earn the same net return, and both paths are valued at the
+   month the un-prepaid loan would end. */
+function prepayVsInvest(p,r,e,L,netAnnualPct){
+  const base=amortise(p,r,e);
+  if(!Number.isFinite(base.months)) return {ok:false,reason:'noBase'};
+  if(base.months>100000) return {ok:false,reason:'tooLong'};
+  const after=amortise(Math.max(0,p-L),r,e);
+  if(!Number.isFinite(after.months)) return {ok:false,reason:'noAfter'};
+  const H=base.months, j=netAnnualPct/1200;
+  const s1=sched(after,e), s2=sched(base,e);
+  let W1=0;
+  for(let t=0;t<H;t++) W1=W1*(1+j)+((s2[t]||0)-(s1[t]||0));
+  const W2=L*Math.pow(1+j,H);
+  return {ok:true,H,close:after.months,saved:base.interest-after.interest,earn:W2-L,W1,W2,net:W1-W2};
+}
+function renderChart(rows){
+  const box=$('chart'); box.replaceChildren();
+  const finite=rows.filter(x=>Number.isFinite(x.value)).map(x=>x.value);
+  const max=finite.length?Math.max(...finite):0;
+  const base=rows.find(x=>x.ref);
+  rows.forEach(x=>{
+    const row=document.createElement('div'); row.className='crow'; row.setAttribute('role','listitem');
+    row.dataset.key=x.key; row.dataset.value=Number.isFinite(x.value)?String(Math.round(x.value)):'na';
+    const lab=document.createElement('div'); lab.className='clabel';
+    lab.append(x.label);
+    if(x.tag){const g=document.createElement('span'); g.className='tag'; g.textContent=x.tag; lab.append(' ',g);}
+    const sub=document.createElement('small'); sub.textContent=x.sub; lab.append(sub);
+    const track=document.createElement('div'); track.className='track';
+    if(Number.isFinite(x.value)){
+      const bar=document.createElement('div'); bar.className='bar';
+      bar.style.width=(max>0?x.value/max*100:0)+'%'; bar.style.background=x.color;
+      track.append(bar);
+    } else { track.classList.add('na'); track.textContent='Not feasible'; }
+    const val=document.createElement('div'); val.className='cval';
+    val.append(Number.isFinite(x.value)?money(x.value):'\u2014');
+    if(!x.ref && base && Number.isFinite(x.value) && Number.isFinite(base.value)){
+      const dl=document.createElement('small'); dl.textContent=signed(x.value-base.value)+' vs no change'; val.append(dl);
+    }
+    row.append(lab,track,val); box.append(row);
+  });
+}
+
+/* ---------- validation ---------- */
+function limitText(id,v){ return ['rate','oldRate','altReturn','altTax'].includes(id) ? v+'%' : id==='tenure' ? plural(v,'month') : plain(v); }
+function validate(){
+  const vals={}; let ok=true;
+  ids.forEach(id=>{
+    const el=$(id), raw=el.value.trim(), min=Number(el.min), max=Number(el.max);
+    let msg='';
+    if(raw==='') msg='Enter a value.';
+    else{
+      const v=Number(raw);
+      if(!Number.isFinite(v)) msg='Enter a valid number.';
+      else if(v<min||v>max) msg='Enter a value between '+limitText(id,min)+' and '+limitText(id,max)+'.';
+      else if(id==='tenure' && !Number.isInteger(v)) msg='Enter whole months only.';
+      else vals[id]=v;
+    }
+    const err=$('err-'+id);
+    err.textContent=msg; el.classList.toggle('invalid',!!msg);
+    el.setAttribute('aria-invalid',msg?'true':'false');
+    if(msg) ok=false;
+  });
+  return {ok,vals};
+}
+
+/* ---------- ui helpers ---------- */
 function setText(id,v){$(id).textContent=v}
 function setStatus(id,msg,kind=''){const el=$(id);el.textContent=msg;el.className='status '+kind}
 function linkPair(id){
- const input=$(id), range=$(ranges[id]);
- const sync=(source,target)=>{let v=Number(source.value);if(!Number.isFinite(v))return;target.value=v;};
- input.addEventListener('input',()=>{sync(input,range);update()});
- range.addEventListener('input',()=>{sync(range,input);update()});
+  const input=$(id), range=$(ranges[id]);
+  const lab=document.querySelector('label[for="'+id+'"]');
+  range.setAttribute('aria-label',(lab?lab.textContent:id)+' slider');
+  const err=document.createElement('div');
+  err.className='err';err.id='err-'+id;err.setAttribute('aria-live','polite');
+  input.closest('.fieldtop').after(err);
+  input.setAttribute('aria-describedby',err.id);
+  input.addEventListener('input',()=>{
+    if(input.value.trim()!=='' && Number.isFinite(Number(input.value))) range.value=input.value;
+    update();
+  });
+  range.addEventListener('input',()=>{input.value=range.value;update()});
 }
 ids.forEach(linkPair);
-function update(){
- const p=num('principal'),e=num('emi'),n=Math.max(1,Math.round(num('tenure'))),old=num('oldRate'),r=num('rate'),pre=num('prepay'),chosen=num('chosenEmi');
- setText('tenureWords',duration(n));
- const oldE=emiFor(p,old,n),newE=emiFor(p,r,n);
- setText('oldEmi',money(oldE));setText('newEmi',money(newE));setText('emiDelta',money(newE-e));setText('rateDelta',(r-old>=0?'+':'')+(r-old).toFixed(2)+'%');
- // A: retain the current EMI; calculate actual payoff months and interest.
- const a=amortise(p,r,e);
- setText('aTenure',duration(a.months));setText('aEmi',money(e));
- setText('aExtra',Number.isFinite(a.months)?duration(Math.max(0,a.months-n)):'—');
- setText('aInterest',money(a.interest));setText('aTotal',money(a.total));
- setStatus('aStatus',!Number.isFinite(a.months)?'This EMI does not cover the monthly interest at the new rate. Increase EMI or prepay.':'Bank must confirm whether the extended tenure is within its permitted limit.',!Number.isFinite(a.months)?'bad':'warn');
- // B: lump sum that makes current EMI amortise in current number of months.
- const supported=Math.max(0,pvOfPayments(e,r,n));
- const required=Math.max(0,p-supported);
- const remaining=Math.max(0,p-required);
- const b=amortise(remaining,r,e);
- setText('bRequired',money(required));setText('bAvailable',money(pre));setText('bGap',money(Math.max(0,required-pre)));
- setText('bInterest',money(b.interest));setText('bBalance',money(remaining));
- if(required<=0.01)setStatus('bStatus','Your current EMI already supports the current tenure at this rate. No prepayment is mathematically required.','good');
- else if(pre+0.01>=required)setStatus('bStatus','Your stated available amount is enough to meet the estimated prepayment. Keep your emergency reserve intact.','good');
- else setStatus('bStatus','Your stated available amount is below the estimated prepayment required.','warn');
- // C: same tenure, new EMI.
- const c=emiFor(p,r,n),ci=c*n-p;
- setText('cEmi',money(c));setText('cIncrease',money(c-e));
- setText('cPercent',e>0?((c/e-1)*100).toFixed(1)+'%':'—');
- setText('cInterest',money(ci));setText('cTotal',money(c*n));
- // D: chosen EMI, calculate payoff.
- const d=amortise(p,r,chosen);
- setText('dTenure',duration(d.months));setText('dEmi',money(chosen));
- setText('dExtra',Number.isFinite(d.months)?duration(Math.max(0,d.months-n)):'—');
- setText('dInterest',money(d.interest));setText('dTotal',money(d.total));
- setStatus('dStatus',!Number.isFinite(d.months)?'Chosen EMI is not enough to cover monthly interest. Increase it or make a prepayment.':d.months<=n?'At this EMI, the loan is estimated to finish within the current remaining tenure.':'This EMI extends the repayment period. Check that the bank permits the resulting tenure.',!Number.isFinite(d.months)?'bad':d.months<=n?'good':'warn');
- // Suggestion is deliberately conditional; affordability and liquidity are not inferred.
- let title='Compare affordability before choosing',text='Option C costs more each month but preserves the schedule. Option A protects monthly cash flow but can increase interest. Option B uses savings; retain an emergency fund first. Option D is a compromise.';
- if(Number.isFinite(a.months)&&pre>=required&&required>0){
-   title='Option B appears financially workable on the figures entered';
-   text='Your available prepayment meets the calculator’s estimated amount needed to keep both the current EMI and tenure. Confirm the exact amount and principal-adjustment date with your bank, and do not use money needed for emergencies or near-term expenses.';
- } else if(Number.isFinite(c)&&c<=e*1.15){
-   title='Option C may be worth considering';
-   text='The calculated EMI increase is within 15% of your current EMI. If that higher payment comfortably fits your budget and you have adequate emergency savings, keeping the existing tenure can avoid extending the loan.';
- } else if(!Number.isFinite(a.months)){
-   title='Your current EMI is not enough at the new rate';
-   text='At the entered rate, the current EMI does not cover monthly interest. You need a higher EMI, a principal prepayment, or both. Contact the bank promptly rather than allowing an automatic tenure adjustment without checking its limits.';
- } else {
-   title='Option D may offer a practical middle ground';
-   text='The EMI required to preserve the current tenure is materially higher than your current EMI. Choose a sustainable monthly amount, then check the resulting tenure and interest. If you can afford Option C, it generally costs less interest than extending the term.';
- }
- setText('recommendTitle',title);setText('recommendText',text);
+
+function showInvalid(){
+  RESULT_IDS.forEach(id=>setText(id,'\u2014'));
+  STATUS_IDS.forEach(id=>setStatus(id,''));
+  setText('tenureWords','');
+  $('bPartial').hidden=true; $('chart').replaceChildren(); setText('chartNote','');
+  setText('beIntro',''); setText('beTitle','Break-even view is waiting for valid inputs'); setText('beText','');
+  const c=$('consistency'); c.hidden=true;
+  setText('recommendTitle','Please correct the highlighted inputs');
+  setText('recommendText','Results are hidden until every field holds a valid value, so you never act on a number built from a wrong input.');
 }
-$('themeBtn').addEventListener('click',()=>{
- const dark=document.documentElement.dataset.theme!=='dark';
- document.documentElement.dataset.theme=dark?'dark':'light';
- $('themeBtn').textContent=dark?'☀ Light mode':'☾ Dark mode';
-});
-$('reset').addEventListener('click',()=>{
- const vals={principal:3500000,emi:35000,tenure:180,oldRate:7.5,rate:8,prepay:0,chosenEmi:40000};
- Object.entries(vals).forEach(([id,v])=>{$(id).value=v;$(ranges[id]).value=v;});update();
+
+function update(){
+  const v=validate();
+  if(!v.ok){ showInvalid(); return; }
+  const {principal:p, emi:e, tenure:n, oldRate:old, rate:r, prepay:pre, chosenEmi:chosen}=v.vals;
+  setText('tenureWords',duration(n));
+  const oldE=emiFor(p,old,n), newE=emiFor(p,r,n);
+
+  // consistency: entered EMI should roughly match principal + old rate + tenure
+  const cons=$('consistency');
+  if(Math.abs(e-oldE)/oldE>0.05){
+    cons.hidden=false;
+    cons.textContent='Your entered EMI ('+money(e)+') differs from the '+money(oldE)+' implied by this principal, previous rate and tenure. That can be genuine (past rate changes, part-payments, rounding), but check all three figures come from the same statement. Results below use the EMI you entered.';
+  } else cons.hidden=true;
+
+  setText('oldEmi',money(oldE));setText('newEmi',money(newE));
+  setText('emiDelta',signed(newE-e));
+  setText('rateDelta',(r-old>=0?'+':'\u2212')+Math.abs(r-old).toFixed(2)+'%');
+
+  // A: keep EMI, extend tenure
+  const a=amortise(p,r,e);
+  setText('aTenure',duration(a.months));setText('aEmi',money(e));
+  setText('aExtra',tenureDelta(a.months,n));
+  setText('aInterest',money(a.interest));setText('aTotal',money(a.total));
+  if(!Number.isFinite(a.months)) setStatus('aStatus','This EMI does not cover the monthly interest at the new rate. Increase EMI or prepay.','bad');
+  else if(a.months>MAX_PRACTICAL_MONTHS) setStatus('aStatus','This runs beyond 30 years, which most lenders will not allow. Expect the bank to require a higher EMI or a prepayment.','bad');
+  else if(a.months<=n) setStatus('aStatus','Your current EMI already clears the loan within the current tenure at the new rate.','good');
+  else setStatus('aStatus','Bank must confirm whether the extended tenure is within its permitted limit.','warn');
+
+  // B: lump sum so the current EMI still clears the loan in n months
+  const supported=Math.max(0,pvOfPayments(e,r,n));
+  const required=Math.max(0,p-supported);
+  const remaining=p-required;
+  const b=amortise(remaining,r,e);
+  setText('bRequired',money(required));setText('bAvailable',money(pre));setText('bGap',money(Math.max(0,required-pre)));
+  setText('bInterest',money(b.interest));setText('bBalance',money(remaining));
+  if(required<=0.5) setStatus('bStatus','Your current EMI already supports the current tenure at this rate. No prepayment is required.','good');
+  else if(pre+0.5>=required){
+    const spare=pre-required;
+    setStatus('bStatus','Your stated available amount covers the estimated prepayment'+(spare>=1?' with '+money(spare)+' to spare (extra prepayment would shorten the loan further)':'')+'. Keep your emergency reserve intact.','good');
+  } else setStatus('bStatus','Your stated available amount is '+money(required-pre)+' short of the estimated prepayment required'+(pre>=1?'; the panel below shows what your savings achieve.':'.'),'warn');
+
+  // C: raise EMI, keep tenure
+  const c=newE, ci=c*n-p;
+  setText('cEmi',money(c));setText('cIncrease',signed(c-e));
+  setText('cPercent',((c/e-1)*100).toFixed(1)+'%');
+  setText('cInterest',money(ci));setText('cTotal',money(c*n));
+  if(c<=e+0.5) setStatus('cStatus','No increase needed: your current EMI already covers the existing tenure at this rate.','good');
+  else if(c<=e*1.15) setStatus('cStatus','A modest increase (within 15%). Suitable if the revised EMI fits your monthly budget.','good');
+  else setStatus('cStatus','A large jump (over 15%). Check it against your income and other commitments before choosing this.','warn');
+
+  // D: chosen EMI, derive tenure
+  const d=amortise(p,r,chosen);
+  setText('dTenure',duration(d.months));setText('dEmi',money(chosen));
+  setText('dExtra',tenureDelta(d.months,n));
+  setText('dInterest',money(d.interest));setText('dTotal',money(d.total));
+  if(!Number.isFinite(d.months)) setStatus('dStatus','Chosen EMI does not cover monthly interest. Increase it or make a prepayment.','bad');
+  else if(d.months>MAX_PRACTICAL_MONTHS) setStatus('dStatus','This runs beyond 30 years, which most lenders will not allow. Choose a higher EMI.','bad');
+  else if(d.months<=n) setStatus('dStatus','At this EMI the loan is estimated to finish within the current remaining tenure.','good');
+  else setStatus('dStatus','This EMI extends the repayment period. Check that the bank permits the resulting tenure.','warn');
+
+
+  // B*: what your own savings achieve (partial or surplus prepayment)
+  const Lp=Math.min(pre,p), showPartial=pre>=1;
+  const bs=showPartial?amortise(p-Lp,r,e):null;
+  $('bPartial').hidden=!showPartial;
+  if(showPartial){
+    const cleared=p-Lp<=0.5;
+    const emiKeepTenure=cleared?0:emiFor(p-Lp,r,n);
+    setText('bpAmount',money(Lp));
+    setText('bpTenure',cleared?'Loan cleared':duration(bs.months));
+    setText('bpDelta',cleared?'\u2014':tenureDelta(bs.months,n));
+    setText('bpEmi',money(emiKeepTenure));
+    setText('bpSaved',Number.isFinite(a.interest)&&Number.isFinite(bs.interest)?money(a.interest-bs.interest):'\u2014');
+    if(cleared) setStatus('bpNote','Your available amount repays the entire principal.','good');
+    else if(!Number.isFinite(bs.months)) setStatus('bpNote','Even after this prepayment your current EMI does not cover the monthly interest. Raise the EMI as well.','bad');
+    else if(bs.months>n){
+      let t='Your savings are below the full amount, so keeping your current EMI leaves the loan running '+duration(bs.months-n)+' longer than today';
+      if(Number.isFinite(a.months)&&a.months>bs.months) t+=' ('+duration(a.months-bs.months)+' shorter than with no prepayment)';
+      t+='. Or keep the tenure and pay '+money(emiKeepTenure)+' a month, '+money(Math.max(0,newE-emiKeepTenure))+' less than Option C.';
+      if(bs.months>MAX_PRACTICAL_MONTHS) t+=' That tenure exceeds 30 years, which most lenders will not allow.';
+      setStatus('bpNote',t,bs.months>MAX_PRACTICAL_MONTHS?'bad':'warn');
+    } else if(bs.months===n) setStatus('bpNote','This amount keeps your current EMI and tenure intact.','good');
+    else setStatus('bpNote','At your current EMI the loan finishes '+duration(n-bs.months)+' sooner. Or keep the tenure and pay '+money(emiKeepTenure)+' a month.','good');
+  }
+
+  // Interest chart
+  const baseline=amortise(p,old,oldE);
+  const rows=[
+    {key:'base',ref:true,label:'No rate change (reference)',sub:'EMI '+money(oldE)+' for '+duration(n)+' at '+old.toFixed(2)+'%',value:baseline.interest,color:'var(--muted)'},
+    {key:'A',free:true,label:'A \u00b7 Keep EMI, extend tenure',sub:Number.isFinite(a.months)?'Ends in '+duration(a.months):'EMI too low',value:a.interest,color:'var(--accent)'},
+    {key:'B',label:'B \u00b7 Prepay, keep EMI & tenure',sub:required>0.5?'Needs '+money(required)+' upfront':'No prepayment needed',value:b.interest,color:'var(--accent2)'}
+  ];
+  if(showPartial && Math.abs(Lp-required)>=1)
+    rows.push({key:'Bs',label:'B* \u00b7 Prepay your '+money(Lp)+', keep EMI',sub:p-Lp<=0.5?'Loan cleared':Number.isFinite(bs.months)?'Ends in '+duration(bs.months):'EMI too low',value:bs.interest,color:'color-mix(in srgb,var(--accent2) 60%,var(--surface))'});
+  rows.push(
+    {key:'C',free:true,label:'C \u00b7 Increase EMI, keep tenure',sub:money(c)+' a month',value:ci,color:'var(--good)'},
+    {key:'D',free:true,label:'D \u00b7 Your chosen EMI',sub:Number.isFinite(d.months)?money(chosen)+' a month, ends in '+duration(d.months):'EMI too low',value:d.interest,color:'var(--warn)'}
+  );
+  const free=rows.filter(x=>x.free&&Number.isFinite(x.value));
+  if(free.length>=2){ free.reduce((m,x)=>x.value<m.value?x:m).tag='Lowest, no lump sum'; }
+  renderChart(rows);
+  setText('chartNote','Bars show interest only. Options B and B* also need cash today, shown beside the label. The reference bar uses the EMI implied by your principal, previous rate and tenure.');
+
+  // Prepay vs invest break-even
+  const altNet=v.vals.altReturn*(1-v.vals.altTax/100);
+  const breakEven=r/(1-v.vals.altTax/100);
+  let L=0,src='';
+  if(pre>=1){L=Lp;src='your available savings';}
+  else if(required>0.5){L=required;src='the prepayment Option B requires (enter your savings in section 2 to use that amount instead)';}
+  const beIds=['beAmount','beClose','beSaved','beEarn','beNet'];
+  const beBlank=(t,x)=>{beIds.forEach(i=>setText(i,'\u2014'));setText('beBreak',breakEven.toFixed(2)+'%');setText('beTitle',t);setText('beText',x);};
+  if(L<=0){
+    setText('beIntro','Nothing to compare yet.');
+    beBlank('Enter an amount to compare','Your current EMI already covers the existing tenure at the new rate, so no prepayment is required. Enter savings you could prepay in section 2 to see whether prepaying beats investing them.');
+  } else {
+    setText('beIntro','Comparing '+money(L)+' from '+src+', prepaid now versus invested at '+altNet.toFixed(2)+'% a year after tax ('+v.vals.altReturn+'% before '+v.vals.altTax+'% tax). Your EMI stays at '+money(e)+' in both cases.');
+    const pv=prepayVsInvest(p,r,e,L,altNet);
+    if(!pv.ok){
+      beBlank('Comparison not available',
+        pv.reason==='noAfter'?'Even after this prepayment your EMI does not cover the monthly interest, so the loan never clears. Raise the EMI as well.'
+        :pv.reason==='tooLong'?'Without prepayment this EMI would take an unrealistically long time to clear the loan.'
+        :'Without prepaying, your EMI does not cover the monthly interest at the new rate, so prepaying is not optional here. Compare higher-EMI options instead.');
+    } else {
+      setText('beAmount',money(L));
+      setText('beClose',pv.close===0?'Loan cleared':duration(pv.close));
+      setText('beSaved',money(pv.saved));
+      setText('beEarn',money(pv.earn));
+      setText('beBreak',breakEven.toFixed(2)+'%');
+      setText('beNet',signed(pv.net));
+      let ti,tx;
+      const horizon=duration(pv.H);
+      if(pv.net>=1){
+        ti='Prepaying looks better on these assumptions';
+        tx='By month '+pv.H+' ('+horizon+'), prepaying leaves you about '+money(pv.net)+' ahead of investing at '+altNet.toFixed(2)+'% after tax. Elsewhere, your money would need to earn at least '+breakEven.toFixed(2)+'% before tax to do better, and that is not guaranteed.';
+      } else if(pv.net<=-1){
+        ti='Investing looks better on these assumptions';
+        tx='By month '+pv.H+' ('+horizon+'), investing at '+altNet.toFixed(2)+'% after tax leaves you about '+money(-pv.net)+' ahead. That depends on earning more than your loan costs ('+breakEven.toFixed(2)+'% before tax needed) with certainty you will not have; prepaying saves loan interest with none.';
+      } else {
+        ti='Roughly break-even';
+        tx='At these assumptions prepaying and investing end within a rupee of each other. The certainty of the loan saving usually tips it towards prepaying; liquidity may tip it the other way.';
+      }
+      setText('beTitle',ti);setText('beText',tx);
+    }
+  }
+
+  // Guide: most urgent condition first
+  let title,text;
+  if(!Number.isFinite(a.months)){
+    title='Your current EMI is not enough at the new rate';
+    text='At the entered rate, the current EMI does not cover monthly interest. You need a higher EMI, a principal prepayment, or both. Contact the bank promptly rather than allowing an automatic tenure adjustment without checking its limits.';
+  } else if(a.months<=n){
+    title='No action needed on the figures entered';
+    text='At the new rate your current EMI still repays the loan within the remaining tenure. Confirm with the bank how it will apply the rate change, and consider whether a voluntary EMI increase or part-payment would save interest.';
+  } else if(required>0.5 && pre+0.5>=required){
+    title='Option B appears financially workable on the figures entered';
+    text='Your available prepayment meets the estimated amount needed to keep both the current EMI and tenure. Confirm the exact amount and principal-adjustment date with your bank, and do not use money needed for emergencies or near-term expenses.';
+  } else if(c<=e*1.15){
+    title='Option C may be worth considering';
+    text='The EMI needed to keep your tenure is within 15% of your current EMI. If that higher payment comfortably fits your budget and you have adequate emergency savings, keeping the existing tenure avoids extending the loan and costs less interest than Option A.';
+  } else {
+    title='Option D may offer a practical middle ground';
+    text='The EMI required to preserve the current tenure is more than 15% above your current EMI. Choose a sustainable monthly amount, then check the resulting tenure and interest. If you can afford Option C, it generally costs less interest than extending the term.';
+  }
+  setText('recommendTitle',title);setText('recommendText',text);
+}
+
+/* ---------- controls ---------- */
+function applyTheme(dark){
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  $('themeBtn').textContent=dark?'\u2600 Light mode':'\u263E Dark mode';
+}
+$('themeBtn').addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme!=='dark'));
+function setField(id,v){$(id).value=v;$(ranges[id]).value=v}
+$('reset').addEventListener('click',()=>{Object.entries(DEFAULTS).forEach(([id,v])=>setField(id,v));update()});
+$('autofill').addEventListener('click',()=>{
+  const v=validate();
+  const need=['principal','oldRate','tenure'];
+  if(need.some(k=>!(k in v.vals))){update();return}
+  setField('emi',Math.round(emiFor(v.vals.principal,v.vals.oldRate,v.vals.tenure)));
+  update();
 });
 $('print').addEventListener('click',()=>window.print());
+applyTheme(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
 update();
 </script>
 </body>
