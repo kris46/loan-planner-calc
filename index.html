@@ -229,7 +229,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
   <div class="metric"><span>Net advantage of prepaying</span><b id="beNet">—</b></div>
  </div>
  <div class="callout" aria-live="polite"><b id="beTitle">Break-even view appears here</b><br><span id="beText"></span></div>
- <p class="explain">Prepaying earns a certain return equal to your loan rate, while investment returns are uncertain and can fall. Prepaying also reduces your cash reserve. Not modelled: tax deductions on home-loan interest, prepayment charges, and investment costs. Net advantage is measured at the month the loan would end without prepayment; a negative figure means investing wins on your assumptions.</p>
+ <p class="explain">Prepaying earns a certain return equal to your loan rate, while investment returns are uncertain and can fall. Prepaying also reduces your cash reserve. Not modelled: tax deductions on home-loan interest, prepayment charges, and investment costs. Net advantage is measured at the month the loan would end without prepayment, and is not simply interest saved minus earnings, because it also credits the return on savings as they arise. A negative figure means investing wins on your assumptions.</p>
 </section>
 
 <section class="card">
@@ -529,7 +529,7 @@ function update(){
     setText('beIntro','Nothing to compare yet.');
     beBlank('Enter an amount to compare','Your current EMI already covers the existing tenure at the new rate, so no prepayment is required. Enter savings you could prepay in section 2 to see whether prepaying beats investing them.');
   } else {
-    setText('beIntro','Comparing '+money(L)+' from '+src+', prepaid now versus invested at '+altNet.toFixed(2)+'% a year after tax ('+v.vals.altReturn+'% before '+v.vals.altTax+'% tax). Your EMI stays at '+money(e)+' in both cases.');
+    setText('beIntro','Comparing '+money(L)+' from '+src+', prepaid now versus invested at '+altNet.toFixed(2)+'% a year'+(v.vals.altTax>0?' after tax ('+v.vals.altReturn+'% before '+v.vals.altTax+'% tax)':' (no tax assumed)')+'. Your EMI stays at '+money(e)+' in both cases.');
     const pv=prepayVsInvest(p,r,e,L,altNet);
     if(!pv.ok){
       beBlank('Comparison not available',
